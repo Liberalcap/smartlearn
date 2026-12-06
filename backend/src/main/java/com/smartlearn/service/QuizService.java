@@ -1,28 +1,41 @@
 package com.smartlearn.service;
 
+import com.smartlearn.dto.QuizAnswerRequest;
+import com.smartlearn.dto.QuizAttemptResponse;
 import com.smartlearn.dto.QuizQuestionResponse;
 import com.smartlearn.dto.QuizResponse;
 import com.smartlearn.entity.Course;
 import com.smartlearn.entity.QuestionOption;
 import com.smartlearn.entity.Quiz;
+import com.smartlearn.entity.QuizAttempt;
+import com.smartlearn.entity.QuizAttemptAnswer;
 import com.smartlearn.entity.QuizQuestion;
 import com.smartlearn.entity.User;
 import com.smartlearn.entity.UserRole;
 import com.smartlearn.repository.CourseRepository;
 import com.smartlearn.repository.EnrollmentRepository;
+import com.smartlearn.repository.QuizAttemptAnswerRepository;
+import com.smartlearn.repository.QuizAttemptRepository;
 import com.smartlearn.repository.QuizQuestionRepository;
 import com.smartlearn.repository.QuizRepository;
 import com.smartlearn.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class QuizService {
 
     private final QuizRepository quizRepository;
     private final QuizQuestionRepository questionRepository;
+    private final QuizAttemptRepository attemptRepository;
+    private final QuizAttemptAnswerRepository attemptAnswerRepository;
     private final CourseRepository courseRepository;
     private final UserRepository userRepository;
     private final EnrollmentRepository enrollmentRepository;
@@ -30,11 +43,15 @@ public class QuizService {
     public QuizService(
             QuizRepository quizRepository,
             QuizQuestionRepository questionRepository,
+            QuizAttemptRepository attemptRepository,
+            QuizAttemptAnswerRepository attemptAnswerRepository,
             CourseRepository courseRepository,
             UserRepository userRepository,
             EnrollmentRepository enrollmentRepository) {
         this.quizRepository = quizRepository;
         this.questionRepository = questionRepository;
+        this.attemptRepository = attemptRepository;
+        this.attemptAnswerRepository = attemptAnswerRepository;
         this.courseRepository = courseRepository;
         this.userRepository = userRepository;
         this.enrollmentRepository = enrollmentRepository;
@@ -62,6 +79,79 @@ public class QuizService {
 
         return questionRepository.save(new QuizQuestion(
                 questionText, optionA, optionB, optionC, optionD, correctOption, position, quiz));
+    }
+
+    @Transactional
+    public QuizAttemptResponse submitAttempt(
+            String studentEmail,
+            Long quizId,
+            List<QuizAnswerRequest> submittedAnswers) {
+        User student = findStudent(studentEmail);
+        Quiz quiz = quizRepository.findById(quizId)
+                .orElseThrow(() -> new IllegalArgumentException("Quiz not found"));
+        if (!enrollmentRepository.existsByStudentIdAndCourseId(student.getId(), quiz.getCourse().getId())) {
+            throw new IllegalArgumentException("Student is not enrolled in this course");
+        }
+
+        List<QuizQuestion> questions = questionRepository.findByQuizIdOrderByPositionAsc(quizId);
+        if (questions.isEmpty()) {
+            throw new IllegalArgumentException("Quiz has no questions");
+        }
+        if (submittedAnswers.size() != questions.size()) {
+            throw new IllegalArgumentException("An answer is required for every question");
+        }
+
+        Map<Long, QuizAnswerRequest> answersByQuestionId = submittedAnswers.stream()
+                .collect(Collectors.toMap(
+                        QuizAnswerRequest::questionId,
+                        Function.identity(),
+                        (first, duplicate) -> {
+                            throw new IllegalArgumentException("Duplicate answer for a question");
+                        }));
+
+        int score = 0;
+        for (QuizQuestion question : questions) {
+            QuizAnswerRequest answer = answersByQuestionId.get(question.getId());
+            if (answer == null) {
+                throw new IllegalArgumentException("An answer is required for every question");
+            }
+            boolean correct = answer.selectedOption() == question.getCorrectOption();
+            if (correct) {
+                score++;
+            }
+        }
+
+        QuizAttempt attempt = attemptRepository.save(
+                new QuizAttempt(student, quiz, score, questions.size(), Instant.now()));
+        List<QuizAttemptAnswer> savedAnswers = new ArrayList<>();
+        for (QuizQuestion question : questions) {
+            QuizAnswerRequest answer = answersByQuestionId.get(question.getId());
+            savedAnswers.add(new QuizAttemptAnswer(
+                        attempt,
+                        question,
+                        answer.selectedOption(),
+                        answer.selectedOption() == question.getCorrectOption()));
+        }
+        savedAnswers = attemptAnswerRepository.saveAll(savedAnswers);
+        return QuizAttemptResponse.from(attempt, savedAnswers);
+    }
+
+    @Transactional(readOnly = true)
+    public List<QuizAttemptResponse> getStudentAttempts(String studentEmail, Long quizId) {
+        User student = findStudent(studentEmail);
+        Quiz quiz = quizRepository.findById(quizId)
+                .orElseThrow(() -> new IllegalArgumentException("Quiz not found"));
+        if (!enrollmentRepository.existsByStudentIdAndCourseId(student.getId(), quiz.getCourse().getId())) {
+            throw new IllegalArgumentException("Student is not enrolled in this course");
+        }
+
+        return attemptRepository
+                .findByStudent_IdAndQuiz_IdOrderBySubmittedAtDesc(student.getId(), quizId)
+                .stream()
+                .map(attempt -> QuizAttemptResponse.from(
+                        attempt,
+                        attemptAnswerRepository.findByAttemptIdOrderByQuestionPositionAsc(attempt.getId())))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -131,5 +221,13 @@ public class QuizService {
     private User findUser(String email) {
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
+    }
+
+    private User findStudent(String email) {
+        User student = findUser(email);
+        if (student.getRole() != UserRole.STUDENT) {
+            throw new IllegalArgumentException("Only students can submit quiz attempts");
+        }
+        return student;
     }
 }

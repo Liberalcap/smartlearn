@@ -10,4 +10,6 @@ import java.util.List;
 public interface QuizQuestionRepository extends JpaRepository<QuizQuestion, Long> {
 
     List<QuizQuestion> findByQuizIdOrderByPositionAsc(Long quizId);
+
+    boolean existsByQuizIdAndPosition(Long quizId, Integer position);
 }

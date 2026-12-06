@@ -15,4 +15,6 @@ public interface LessonProgressRepository extends JpaRepository<LessonProgress, 
     Optional<LessonProgress> findByStudentIdAndLessonId(Long studentId, Long lessonId);
 
     List<LessonProgress> findByStudentIdAndLessonCourseId(Long studentId, Long courseId);
+
+    List<LessonProgress> findByLessonCourseId(Long courseId);
 }

@@ -29,6 +29,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/instructor/**")
                         .hasRole("INSTRUCTOR")
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/progress/instructor/**")
+                        .hasRole("INSTRUCTOR")
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/courses/**")
                         .hasRole("INSTRUCTOR")
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/quizzes/*/questions")

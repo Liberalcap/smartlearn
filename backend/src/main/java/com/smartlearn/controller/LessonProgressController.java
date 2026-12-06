@@ -2,6 +2,7 @@ package com.smartlearn.controller;
 
 import com.smartlearn.dto.ApiResponse;
 import com.smartlearn.dto.CourseProgressResponse;
+import com.smartlearn.dto.InstructorCourseProgressResponse;
 import com.smartlearn.dto.LessonProgressResponse;
 import com.smartlearn.entity.LessonProgress;
 import com.smartlearn.repository.LessonRepository;
@@ -59,5 +60,14 @@ public class LessonProgressController {
         return ApiResponse.success(
                 "Course progress retrieved successfully",
                 new CourseProgressResponse(courseId, completedLessons, totalLessons, percentage));
+    }
+
+    @GetMapping("/instructor/courses/{courseId}")
+    public ApiResponse<List<InstructorCourseProgressResponse>> getInstructorCourseProgress(
+            @PathVariable Long courseId,
+            Authentication authentication) {
+        return ApiResponse.success(
+                "Student course progress retrieved successfully",
+                lessonProgressService.getInstructorCourseProgress(authentication.getName(), courseId));
     }
 }

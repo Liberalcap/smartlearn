@@ -1,6 +1,8 @@
 package com.smartlearn.controller;
 
 import com.smartlearn.dto.ApiResponse;
+import com.smartlearn.dto.QuizAttemptRequest;
+import com.smartlearn.dto.QuizAttemptResponse;
 import com.smartlearn.dto.QuizQuestionRequest;
 import com.smartlearn.dto.QuizQuestionResponse;
 import com.smartlearn.dto.QuizRequest;
@@ -61,6 +63,26 @@ public class QuizController {
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Question created successfully", QuizQuestionResponse.from(question)));
+    }
+
+    @PostMapping("/quizzes/{quizId}/attempts")
+    public ResponseEntity<ApiResponse<QuizAttemptResponse>> submitAttempt(
+            @PathVariable Long quizId,
+            @Valid @RequestBody QuizAttemptRequest request,
+            Authentication authentication) {
+        QuizAttemptResponse response = quizService.submitAttempt(
+                authentication.getName(), quizId, request.answers());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Quiz attempt submitted successfully", response));
+    }
+
+    @GetMapping("/quizzes/{quizId}/attempts")
+    public ApiResponse<List<QuizAttemptResponse>> getStudentAttempts(
+            @PathVariable Long quizId,
+            Authentication authentication) {
+        return ApiResponse.success(
+                "Quiz attempts retrieved successfully",
+                quizService.getStudentAttempts(authentication.getName(), quizId));
     }
 
     @GetMapping("/courses/{courseId}/quizzes")

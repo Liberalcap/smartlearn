@@ -1,5 +1,8 @@
 package com.smartlearn.service;
 
+import com.smartlearn.dto.InstructorCourseProgressResponse;
+import com.smartlearn.entity.Course;
+import com.smartlearn.entity.Enrollment;
 import com.smartlearn.entity.Lesson;
 import com.smartlearn.entity.LessonProgress;
 import com.smartlearn.entity.User;
@@ -10,8 +13,11 @@ import com.smartlearn.repository.LessonProgressRepository;
 import com.smartlearn.repository.LessonRepository;
 import com.smartlearn.repository.UserRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class LessonProgressService {
@@ -62,6 +68,37 @@ public class LessonProgressService {
         }
 
         return lessonProgressRepository.findByStudentIdAndLessonCourseId(student.getId(), courseId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<InstructorCourseProgressResponse> getInstructorCourseProgress(
+            String instructorEmail,
+            Long courseId) {
+        User instructor = userRepository.findByEmail(instructorEmail)
+                .orElseThrow(() -> new IllegalArgumentException("Instructor not found"));
+        if (instructor.getRole() != UserRole.INSTRUCTOR) {
+            throw new IllegalArgumentException("Only instructors can view course progress");
+        }
+
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new IllegalArgumentException("Course not found"));
+        if (!course.getInstructor().getId().equals(instructor.getId())) {
+            throw new IllegalArgumentException("You do not own this course");
+        }
+
+        List<Enrollment> enrollments = enrollmentRepository.findByCourseIdOrderByIdAsc(courseId);
+        long totalLessons = lessonRepository.findByCourseIdOrderByPositionAsc(courseId).size();
+        Map<Long, Long> completedByStudent = lessonProgressRepository.findByLessonCourseId(courseId).stream()
+                .collect(Collectors.groupingBy(
+                        progress -> progress.getStudent().getId(),
+                        Collectors.counting()));
+
+        return enrollments.stream()
+                .map(enrollment -> InstructorCourseProgressResponse.from(
+                        enrollment,
+                        completedByStudent.getOrDefault(enrollment.getStudent().getId(), 0L),
+                        totalLessons))
+                .toList();
     }
 
     private User findStudent(String email) {

@@ -1,6 +1,7 @@
 package com.smartlearn.controller;
 
 import com.smartlearn.dto.ApiResponse;
+import com.smartlearn.dto.InstructorQuizAttemptResponse;
 import com.smartlearn.dto.QuizAttemptRequest;
 import com.smartlearn.dto.QuizAttemptResponse;
 import com.smartlearn.dto.QuizQuestionRequest;
@@ -83,6 +84,15 @@ public class QuizController {
         return ApiResponse.success(
                 "Quiz attempts retrieved successfully",
                 quizService.getStudentAttempts(authentication.getName(), quizId));
+    }
+
+    @GetMapping("/instructor/quizzes/{quizId}/attempts")
+    public ApiResponse<List<InstructorQuizAttemptResponse>> getInstructorAttempts(
+            @PathVariable Long quizId,
+            Authentication authentication) {
+        return ApiResponse.success(
+                "Quiz results retrieved successfully",
+                quizService.getInstructorAttempts(authentication.getName(), quizId));
     }
 
     @GetMapping("/courses/{courseId}/quizzes")

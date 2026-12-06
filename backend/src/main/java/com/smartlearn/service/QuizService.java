@@ -2,6 +2,7 @@ package com.smartlearn.service;
 
 import com.smartlearn.dto.QuizAnswerRequest;
 import com.smartlearn.dto.QuizAttemptResponse;
+import com.smartlearn.dto.InstructorQuizAttemptResponse;
 import com.smartlearn.dto.QuizQuestionResponse;
 import com.smartlearn.dto.QuizResponse;
 import com.smartlearn.entity.Course;
@@ -151,6 +152,15 @@ public class QuizService {
                 .map(attempt -> QuizAttemptResponse.from(
                         attempt,
                         attemptAnswerRepository.findByAttemptIdOrderByQuestionPositionAsc(attempt.getId())))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<InstructorQuizAttemptResponse> getInstructorAttempts(String instructorEmail, Long quizId) {
+        findOwnedQuiz(instructorEmail, quizId);
+        return attemptRepository.findByQuiz_IdOrderBySubmittedAtDesc(quizId)
+                .stream()
+                .map(InstructorQuizAttemptResponse::from)
                 .toList();
     }
 

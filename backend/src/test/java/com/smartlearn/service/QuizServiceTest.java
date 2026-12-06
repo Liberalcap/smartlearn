@@ -2,6 +2,7 @@ package com.smartlearn.service;
 
 import com.smartlearn.dto.QuizAnswerRequest;
 import com.smartlearn.dto.QuizAttemptResponse;
+import com.smartlearn.dto.InstructorQuizAttemptResponse;
 import com.smartlearn.entity.Course;
 import com.smartlearn.entity.QuestionOption;
 import com.smartlearn.entity.Quiz;
@@ -154,6 +155,66 @@ class QuizServiceTest {
         assertEquals(2, attempts.get(0).score());
         assertEquals(3, attempts.get(0).totalQuestions());
         verify(attemptRepository).findByStudent_IdAndQuiz_IdOrderBySubmittedAtDesc(1L, 3L);
+    }
+
+    @Test
+    void getInstructorAttemptsReturnsResultsForOwnedQuiz() {
+        User instructor = mock(User.class);
+        when(instructor.getId()).thenReturn(1L);
+        when(instructor.getRole()).thenReturn(UserRole.INSTRUCTOR);
+        User student = mock(User.class);
+        when(student.getId()).thenReturn(2L);
+        when(student.getName()).thenReturn("Student Name");
+        when(student.getEmail()).thenReturn("student@example.com");
+        Course course = mock(Course.class);
+        when(course.getId()).thenReturn(4L);
+        when(course.getInstructor()).thenReturn(instructor);
+        Quiz quiz = mock(Quiz.class);
+        when(quiz.getCourse()).thenReturn(course);
+        QuizAttempt attempt = mock(QuizAttempt.class);
+        when(attempt.getId()).thenReturn(20L);
+        when(attempt.getStudent()).thenReturn(student);
+        when(attempt.getScore()).thenReturn(2);
+        when(attempt.getTotalQuestions()).thenReturn(3);
+
+        when(userRepository.findByEmail("instructor@example.com")).thenReturn(Optional.of(instructor));
+        when(quizRepository.findById(3L)).thenReturn(Optional.of(quiz));
+        when(courseRepository.findById(4L)).thenReturn(Optional.of(course));
+        when(attemptRepository.findByQuiz_IdOrderBySubmittedAtDesc(3L)).thenReturn(List.of(attempt));
+
+        List<InstructorQuizAttemptResponse> results =
+                quizService.getInstructorAttempts("instructor@example.com", 3L);
+
+        assertEquals(1, results.size());
+        assertEquals("Student Name", results.get(0).studentName());
+        assertEquals("student@example.com", results.get(0).studentEmail());
+        assertEquals(2, results.get(0).score());
+        assertEquals(3, results.get(0).totalQuestions());
+    }
+
+    @Test
+    void getInstructorAttemptsRejectsQuizNotOwnedByInstructor() {
+        User instructor = mock(User.class);
+        when(instructor.getId()).thenReturn(1L);
+        when(instructor.getRole()).thenReturn(UserRole.INSTRUCTOR);
+        User owner = mock(User.class);
+        when(owner.getId()).thenReturn(2L);
+        Course course = mock(Course.class);
+        when(course.getId()).thenReturn(4L);
+        when(course.getInstructor()).thenReturn(owner);
+        Quiz quiz = mock(Quiz.class);
+        when(quiz.getCourse()).thenReturn(course);
+
+        when(userRepository.findByEmail("instructor@example.com")).thenReturn(Optional.of(instructor));
+        when(quizRepository.findById(3L)).thenReturn(Optional.of(quiz));
+        when(courseRepository.findById(4L)).thenReturn(Optional.of(course));
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> quizService.getInstructorAttempts("instructor@example.com", 3L));
+
+        assertEquals("You do not own this course", exception.getMessage());
+        verify(attemptRepository, never()).findByQuiz_IdOrderBySubmittedAtDesc(3L);
     }
 
     private QuizQuestion question(Long id, QuestionOption correctOption) {

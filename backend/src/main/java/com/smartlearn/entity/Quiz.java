@@ -9,6 +9,8 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
+import java.time.Instant;
+
 @Entity
 @Table(name = "quizzes")
 public class Quiz {
@@ -23,6 +25,12 @@ public class Quiz {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String description;
 
+    private Integer maxAttempts;
+
+    private Instant availableFrom;
+
+    private Instant availableUntil;
+
     @ManyToOne(optional = false)
     @JoinColumn(name = "course_id", nullable = false)
     private Course course;
@@ -30,10 +38,19 @@ public class Quiz {
     protected Quiz() {
     }
 
-    public Quiz(String title, String description, Course course) {
+    public Quiz(
+            String title,
+            String description,
+            Course course,
+            Integer maxAttempts,
+            Instant availableFrom,
+            Instant availableUntil) {
         this.title = title;
         this.description = description;
         this.course = course;
+        this.maxAttempts = maxAttempts;
+        this.availableFrom = availableFrom;
+        this.availableUntil = availableUntil;
     }
 
     public Long getId() {
@@ -62,5 +79,17 @@ public class Quiz {
 
     public void setCourse(Course course) {
         this.course = course;
+    }
+
+    public Integer getMaxAttempts() {
+        return maxAttempts;
+    }
+
+    public Instant getAvailableFrom() {
+        return availableFrom;
+    }
+
+    public Instant getAvailableUntil() {
+        return availableUntil;
     }
 }

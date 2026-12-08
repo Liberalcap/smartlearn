@@ -13,4 +13,6 @@ public interface LessonRepository extends JpaRepository<Lesson, Long> {
     List<Lesson> findByCourseIdOrderByPositionAsc(Long courseId);
 
     Optional<Lesson> findByIdAndCourseId(Long lessonId, Long courseId);
+
+    long countByCourseId(Long courseId);
 }

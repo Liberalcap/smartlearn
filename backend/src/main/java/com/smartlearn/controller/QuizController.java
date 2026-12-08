@@ -40,7 +40,13 @@ public class QuizController {
             @Valid @RequestBody QuizRequest request,
             Authentication authentication) {
         Quiz quiz = quizService.createQuiz(
-                authentication.getName(), courseId, request.title(), request.description());
+                authentication.getName(),
+                courseId,
+                request.title(),
+                request.description(),
+                request.maxAttempts(),
+                request.availableFrom(),
+                request.availableUntil());
         QuizResponse response = QuizResponse.from(quiz, List.of());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Quiz created successfully", response));

@@ -25,6 +25,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.Optional;
+import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -73,6 +74,7 @@ class QuizServiceTest {
         Quiz quiz = mock(Quiz.class);
         when(quiz.getId()).thenReturn(3L);
         when(quiz.getCourse()).thenReturn(course);
+        when(quiz.getMaxAttempts()).thenReturn(null);
         QuizQuestion firstQuestion = question(10L, QuestionOption.A);
         QuizQuestion secondQuestion = question(11L, QuestionOption.C);
 
@@ -124,6 +126,57 @@ class QuizServiceTest {
                         List.of(new QuizAnswerRequest(10L, QuestionOption.A))));
 
         assertEquals("Student is not enrolled in this course", exception.getMessage());
+        verify(attemptRepository, never()).save(any(QuizAttempt.class));
+    }
+
+    @Test
+    void submitAttemptRejectsSubmissionAfterAttemptLimit() {
+        User student = mock(User.class);
+        when(student.getId()).thenReturn(1L);
+        when(student.getRole()).thenReturn(UserRole.STUDENT);
+        Course course = mock(Course.class);
+        when(course.getId()).thenReturn(2L);
+        Quiz quiz = mock(Quiz.class);
+        when(quiz.getCourse()).thenReturn(course);
+        when(quiz.getMaxAttempts()).thenReturn(1);
+        when(userRepository.findByEmail("student@example.com")).thenReturn(Optional.of(student));
+        when(quizRepository.findById(3L)).thenReturn(Optional.of(quiz));
+        when(enrollmentRepository.existsByStudentIdAndCourseId(1L, 2L)).thenReturn(true);
+        when(attemptRepository.countByStudent_IdAndQuiz_Id(1L, 3L)).thenReturn(1L);
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> quizService.submitAttempt(
+                        "student@example.com",
+                        3L,
+                        List.of(new QuizAnswerRequest(10L, QuestionOption.A))));
+
+        assertEquals("Maximum quiz attempts reached", exception.getMessage());
+        verify(attemptRepository, never()).save(any(QuizAttempt.class));
+    }
+
+    @Test
+    void submitAttemptRejectsQuizBeforeAvailabilityWindow() {
+        User student = mock(User.class);
+        when(student.getId()).thenReturn(1L);
+        when(student.getRole()).thenReturn(UserRole.STUDENT);
+        Course course = mock(Course.class);
+        when(course.getId()).thenReturn(2L);
+        Quiz quiz = mock(Quiz.class);
+        when(quiz.getCourse()).thenReturn(course);
+        when(quiz.getAvailableFrom()).thenReturn(Instant.now().plusSeconds(3600));
+        when(userRepository.findByEmail("student@example.com")).thenReturn(Optional.of(student));
+        when(quizRepository.findById(3L)).thenReturn(Optional.of(quiz));
+        when(enrollmentRepository.existsByStudentIdAndCourseId(1L, 2L)).thenReturn(true);
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> quizService.submitAttempt(
+                        "student@example.com",
+                        3L,
+                        List.of(new QuizAnswerRequest(10L, QuestionOption.A))));
+
+        assertEquals("Quiz is not available yet", exception.getMessage());
         verify(attemptRepository, never()).save(any(QuizAttempt.class));
     }
 

@@ -41,21 +41,23 @@ public class LessonProgressService {
         this.userRepository = userRepository;
     }
 
+    @Transactional
     public LessonProgress completeLesson(String studentEmail, Long lessonId) {
         User student = findStudent(studentEmail);
         Lesson lesson = lessonRepository.findById(lessonId)
                 .orElseThrow(() -> new IllegalArgumentException("Lesson not found"));
 
         Long courseId = lesson.getCourse().getId();
-        if (!enrollmentRepository.existsByStudentIdAndCourseId(student.getId(), courseId)) {
-            throw new IllegalArgumentException("Student is not enrolled in this course");
-        }
+        Enrollment enrollment = enrollmentRepository.findByStudentIdAndCourseId(student.getId(), courseId)
+                .orElseThrow(() -> new IllegalArgumentException("Student is not enrolled in this course"));
 
         if (lessonProgressRepository.existsByStudentIdAndLessonId(student.getId(), lessonId)) {
             throw new IllegalArgumentException("Lesson is already marked complete");
         }
 
-        return lessonProgressRepository.save(new LessonProgress(student, lesson));
+        LessonProgress progress = lessonProgressRepository.save(new LessonProgress(student, lesson));
+        updateEnrollmentCompletion(enrollment, courseId);
+        return progress;
     }
 
     public List<LessonProgress> getCourseProgress(String studentEmail, Long courseId) {
@@ -110,5 +112,23 @@ public class LessonProgressService {
         }
 
         return user;
+    }
+
+    @Transactional
+    public void refreshCourseCompletion(Long courseId) {
+        long totalLessons = lessonRepository.countByCourseId(courseId);
+        enrollmentRepository.findByCourseIdOrderByIdAsc(courseId)
+                .forEach(enrollment -> updateEnrollmentCompletion(enrollment, totalLessons));
+    }
+
+    private void updateEnrollmentCompletion(Enrollment enrollment, Long courseId) {
+        updateEnrollmentCompletion(enrollment, lessonRepository.countByCourseId(courseId));
+    }
+
+    private void updateEnrollmentCompletion(Enrollment enrollment, long totalLessons) {
+        long completedLessons = lessonProgressRepository.countByStudentIdAndLessonCourseId(
+                enrollment.getStudent().getId(),
+                enrollment.getCourse().getId());
+        enrollment.setCompleted(totalLessons > 0 && completedLessons >= totalLessons);
     }
 }

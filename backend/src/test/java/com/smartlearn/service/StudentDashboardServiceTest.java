@@ -25,6 +25,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -62,6 +63,7 @@ class StudentDashboardServiceTest {
         when(course.getTitle()).thenReturn("Java Basics");
         Enrollment enrollment = mock(Enrollment.class);
         when(enrollment.getCourse()).thenReturn(course);
+        when(enrollment.isCompleted()).thenReturn(true);
         Quiz quiz = mock(Quiz.class);
         when(quiz.getId()).thenReturn(3L);
         when(quiz.getTitle()).thenReturn("Java Quiz");
@@ -83,6 +85,7 @@ class StudentDashboardServiceTest {
         assertEquals(1, dashboard.courses().size());
         StudentDashboardResponse.EnrolledCourse dashboardCourse = dashboard.courses().get(0);
         assertEquals("Java Basics", dashboardCourse.courseTitle());
+        assertTrue(dashboardCourse.completed());
         assertEquals(2, dashboardCourse.completedLessons());
         assertEquals(4, dashboardCourse.totalLessons());
         assertEquals(50, dashboardCourse.progressPercentage());

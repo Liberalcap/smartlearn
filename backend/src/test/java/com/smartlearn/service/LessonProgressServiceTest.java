@@ -27,6 +27,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.any;
 
 @ExtendWith(MockitoExtension.class)
 class LessonProgressServiceTest {
@@ -103,6 +104,34 @@ class LessonProgressServiceTest {
 
         assertEquals("You do not own this course", exception.getMessage());
         verify(enrollmentRepository, never()).findByCourseIdOrderByIdAsc(4L);
+    }
+
+    @Test
+    void completingFinalLessonMarksEnrollmentComplete() {
+        User student = user(2L);
+        when(student.getRole()).thenReturn(UserRole.STUDENT);
+        Course course = mock(Course.class);
+        when(course.getId()).thenReturn(4L);
+        Lesson lesson = mock(Lesson.class);
+        when(lesson.getCourse()).thenReturn(course);
+        Enrollment enrollment = mock(Enrollment.class);
+        when(enrollment.getStudent()).thenReturn(student);
+        when(enrollment.getCourse()).thenReturn(course);
+        LessonProgress savedProgress = mock(LessonProgress.class);
+
+        when(userRepository.findByEmail("student@example.com")).thenReturn(Optional.of(student));
+        when(lessonRepository.findById(10L)).thenReturn(Optional.of(lesson));
+        when(enrollmentRepository.findByStudentIdAndCourseId(2L, 4L))
+                .thenReturn(Optional.of(enrollment));
+        when(lessonProgressRepository.existsByStudentIdAndLessonId(2L, 10L)).thenReturn(false);
+        when(lessonProgressRepository.save(any(LessonProgress.class))).thenReturn(savedProgress);
+        when(lessonRepository.countByCourseId(4L)).thenReturn(2L);
+        when(lessonProgressRepository.countByStudentIdAndLessonCourseId(2L, 4L)).thenReturn(2L);
+
+        LessonProgress result = lessonProgressService.completeLesson("student@example.com", 10L);
+
+        assertEquals(savedProgress, result);
+        verify(enrollment).setCompleted(true);
     }
 
     private User user(Long id) {

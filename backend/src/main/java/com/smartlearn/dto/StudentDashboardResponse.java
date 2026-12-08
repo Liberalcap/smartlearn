@@ -12,6 +12,7 @@ public record StudentDashboardResponse(List<EnrolledCourse> courses) {
     public record EnrolledCourse(
             Long courseId,
             String courseTitle,
+            boolean completed,
             long completedLessons,
             long totalLessons,
             int progressPercentage,
@@ -19,6 +20,7 @@ public record StudentDashboardResponse(List<EnrolledCourse> courses) {
     ) {
         public static EnrolledCourse from(
                 Course course,
+                boolean completed,
                 long completedLessons,
                 long totalLessons,
                 List<QuizSummary> quizzes) {
@@ -28,6 +30,7 @@ public record StudentDashboardResponse(List<EnrolledCourse> courses) {
             return new EnrolledCourse(
                     course.getId(),
                     course.getTitle(),
+                    completed,
                     completedLessons,
                     totalLessons,
                     percentage,

@@ -80,6 +80,7 @@ public class StudentDashboardService {
 
         return StudentDashboardResponse.EnrolledCourse.from(
                 enrollment.getCourse(),
+                enrollment.isCompleted(),
                 completedLessons,
                 totalLessons,
                 quizzes);

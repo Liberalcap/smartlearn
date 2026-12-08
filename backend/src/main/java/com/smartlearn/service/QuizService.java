@@ -58,9 +58,20 @@ public class QuizService {
         this.enrollmentRepository = enrollmentRepository;
     }
 
-    public Quiz createQuiz(String instructorEmail, Long courseId, String title, String description) {
+    public Quiz createQuiz(
+            String instructorEmail,
+            Long courseId,
+            String title,
+            String description,
+            Integer maxAttempts,
+            Instant availableFrom,
+            Instant availableUntil) {
+        if (availableFrom != null && availableUntil != null && !availableFrom.isBefore(availableUntil)) {
+            throw new IllegalArgumentException("Quiz availability start must be before its end");
+        }
         Course course = findOwnedCourse(instructorEmail, courseId);
-        return quizRepository.save(new Quiz(title, description, course));
+        return quizRepository.save(new Quiz(
+                title, description, course, maxAttempts, availableFrom, availableUntil));
     }
 
     public QuizQuestion createQuestion(
@@ -93,6 +104,17 @@ public class QuizService {
         if (!enrollmentRepository.existsByStudentIdAndCourseId(student.getId(), quiz.getCourse().getId())) {
             throw new IllegalArgumentException("Student is not enrolled in this course");
         }
+        Instant now = Instant.now();
+        if (quiz.getAvailableFrom() != null && now.isBefore(quiz.getAvailableFrom())) {
+            throw new IllegalArgumentException("Quiz is not available yet");
+        }
+        if (quiz.getAvailableUntil() != null && !now.isBefore(quiz.getAvailableUntil())) {
+            throw new IllegalArgumentException("Quiz is no longer available");
+        }
+        if (quiz.getMaxAttempts() != null
+                && attemptRepository.countByStudent_IdAndQuiz_Id(student.getId(), quizId) >= quiz.getMaxAttempts()) {
+            throw new IllegalArgumentException("Maximum quiz attempts reached");
+        }
 
         List<QuizQuestion> questions = questionRepository.findByQuizIdOrderByPositionAsc(quizId);
         if (questions.isEmpty()) {
@@ -123,7 +145,7 @@ public class QuizService {
         }
 
         QuizAttempt attempt = attemptRepository.save(
-                new QuizAttempt(student, quiz, score, questions.size(), Instant.now()));
+                new QuizAttempt(student, quiz, score, questions.size(), now));
         List<QuizAttemptAnswer> savedAnswers = new ArrayList<>();
         for (QuizQuestion question : questions) {
             QuizAnswerRequest answer = answersByQuestionId.get(question.getId());

@@ -27,6 +27,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/api/health", "/api/auth/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/dashboard/student")
+                        .hasRole("STUDENT")
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/instructor/**")
                         .hasRole("INSTRUCTOR")
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/progress/instructor/**")

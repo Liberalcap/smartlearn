@@ -59,7 +59,12 @@ public class LessonProgressController {
 
         return ApiResponse.success(
                 "Course progress retrieved successfully",
-                new CourseProgressResponse(courseId, completedLessons, totalLessons, percentage));
+                new CourseProgressResponse(
+                        courseId,
+                        completedLessons,
+                        totalLessons,
+                        percentage,
+                        progress.stream().map(item -> item.getLesson().getId()).toList()));
     }
 
     @GetMapping("/instructor/courses/{courseId}")
